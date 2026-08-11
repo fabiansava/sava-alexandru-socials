@@ -10,11 +10,12 @@ Portat din civicpulse.ro/tools/social_calendar.py. Diferă de sursă:
 2. **Parser tolerant pentru calendarele brand.** `parse_brand` citește doar
    ce-i trebuie sync-ului (id, titlu, pilon, dată, texte) din calendarele
    Acid/Civic, fără să impună formatul strict al meta-liniei personale.
-
-Lint-ul de conformitate (`INTERZISE` etc.) nu e portat aici — revine în
-Task 4.
+3. **Lint de conformitate.** `INTERZISE` + regulile anti-spam (hashtag,
+   emoji, dedup) și regulile de Ecou (meta/format/sursă/repost) — portate
+   din civicpulse (produs-realitate §NU) și extinse pentru personalul FB+IG.
 """
 import io
+import os
 import re
 
 from config import CFG, ROOT, CALENDAR
@@ -105,6 +106,142 @@ def parse_brand(md):
                       for n, t in PLATFORM_RE.findall(body)},
         })
     return posts
+
+
+# ---------------------------------------------------------------------------
+# Lint. Regulile de conformitate sunt portate din civicpulse (produs-realitate
+# §NU) — postările personale vorbesc despre CivicPulse, deci aceleași claim-uri
+# interzise se aplică. Partidele: case-SENSITIVE intenționat („aur", „pot").
+_I = re.IGNORECASE
+INTERZISE = [
+    ("rapoarte PDF nu există în produsul CivicPulse",
+     re.compile(r"\bpdf\b", _I)),
+    ("alerte pe email/SMS nu există în CivicPulse",
+     re.compile(r"(alert|notific|raport|digest|trimit)\w*[^.\n]{0,40}?"
+                r"\b(e-?mail|sms)\b", _I)),
+    ("digest pe email nu există",
+     re.compile(r"\bdigest\b", _I)),
+    ("social listening nu există",
+     re.compile(r"\bsocial\s*listening\b", _I)),
+    ("partide reale nu se numesc în materiale publice",
+     re.compile(r"\b(PSD|PNL|USR|AUR|UDMR|UNPR|POT|SOS)\b")),
+    ("prețurile nu se publică",
+     re.compile(r"\d[\d.,]*\s*(lei|ron|eur|euro|€)\b", _I)),
+    ("limbaj de abur",
+     re.compile(r"revoluționar|de ultimă generație|🚀", _I)),
+]
+
+HASHTAG_RE = re.compile(r"#\w+")
+EMOJI_RE = re.compile(r"[\U0001F000-\U0001FAFF☀-➿]")
+ECOU_RE = re.compile(r"^(acid|civic):w\d+p\d+$")
+MAX_HASHTAG_IG = 5
+MAX_EMOJI = 2
+
+
+def lint_text(text):
+    """Lista abaterilor de conformitate. Goală = curat."""
+    abateri = []
+    for eticheta, regex in INTERZISE:
+        m = regex.search(text)
+        if m:
+            abateri.append(f"{eticheta}: «{m.group(0)}»")
+    return abateri
+
+
+def lint_post(post):
+    abateri = []
+    for camp in [post["title"]] + list(post["texts"].values()):
+        abateri += lint_text(camp)
+    fb = post["texts"].get("facebook", "")
+    ig = post["texts"].get("instagram", "")
+    if HASHTAG_RE.search(fb):
+        abateri.append("hashtag pe Facebook (regula: zero)")
+    if len(HASHTAG_RE.findall(ig)) > MAX_HASHTAG_IG:
+        abateri.append(f"peste {MAX_HASHTAG_IG} hashtag-uri pe Instagram")
+    for nume, text in post["texts"].items():
+        if len(EMOJI_RE.findall(text)) > MAX_EMOJI:
+            abateri.append(f"peste {MAX_EMOJI} emoji în copy-ul de {nume}")
+    return abateri
+
+
+def _propozitii(text):
+    """Propozițiile normalizate (≥25 caractere) — baza dedup-ului."""
+    fara_tag = HASHTAG_RE.sub("", text)
+    brute = re.split(r"[.!?…]+", fara_tag)
+    return {re.sub(r"\W+", " ", p).strip().lower()
+            for p in brute if len(p.strip()) >= 25}
+
+
+def incarca_surse_ecou():
+    """Textele posturilor de brand, indexate `sursa:id`. Calendarele lipsă
+    de pe disc sunt sărite — validate_social le raportează ca sursă lipsă."""
+    surse = {}
+    for nume, src in CFG["sync_sources"].items():
+        cale = os.path.normpath(os.path.join(ROOT, src["calendar"]))
+        if not os.path.exists(cale):
+            continue
+        for p in parse_brand(io.open(cale, encoding="utf-8").read()):
+            surse[f"{nume}:{p['id']}"] = list(p["texts"].values())
+    return surse
+
+
+def validate_social(posts, surse_ecou=None):
+    """Structură + conformitate + anti-spam. Listă de erori; goală = OK."""
+    erori = []
+    if not posts:
+        return ["calendarul nu conține nicio postare parsabilă"]
+
+    vazute, fraze_vazute = set(), {}
+    for p in posts:
+        eticheta = f"Post {p['num']} (săpt. {p['week']})"
+        if p["id"] in vazute:
+            erori.append(f"{eticheta}: id duplicat {p['id']}")
+        vazute.add(p["id"])
+        if p["week"] is None:
+            erori.append(f"{eticheta}: nu e sub un heading «# SĂPTĂMÂNA N»")
+        if p["pillar"] not in PILONI:
+            erori.append(f"{eticheta}: pilon necunoscut «{p['pillar']}» "
+                         f"(valide: {', '.join(sorted(PILONI))})")
+        for plat in PLATFORMS:
+            if not p["texts"].get(plat):
+                erori.append(f"{eticheta}: lipsește textul pentru {plat}")
+        if p["pillar"] in CFG["pillars_need_image"] and not p["image"]:
+            erori.append(f"{eticheta}: pilonul {p['pillar']} cere o imagine")
+        if p["image"] and not os.path.exists(os.path.join(ROOT, p["image"])):
+            erori.append(f"{eticheta}: imaginea nu există: {p['image']}")
+
+        # Ecou: meta obligatorie, format valid, sursă existentă, nu repost.
+        if p["pillar"] == "Ecou":
+            if not p["ecou"]:
+                erori.append(f"{eticheta}: pilonul Ecou cere meta **Ecou:**")
+            elif not ECOU_RE.match(p["ecou"]):
+                erori.append(f"{eticheta}: format Ecou invalid «{p['ecou']}»")
+            elif surse_ecou is not None:
+                if p["ecou"] not in surse_ecou:
+                    erori.append(f"{eticheta}: sursa ecou «{p['ecou']}» nu "
+                                 "există în calendarul brandului")
+                else:
+                    ale_sursei = set()
+                    for t in surse_ecou[p["ecou"]]:
+                        ale_sursei |= _propozitii(t)
+                    ale_mele = set()
+                    for t in p["texts"].values():
+                        ale_mele |= _propozitii(t)
+                    if ale_mele & ale_sursei:
+                        erori.append(f"{eticheta}: repost — propoziție "
+                                     "identică cu postul de brand sursă")
+
+        # dedup între posturile personale
+        for fraza in {f for t in p["texts"].values() for f in _propozitii(t)}:
+            if fraza in fraze_vazute:
+                erori.append(f"{eticheta}: propoziție duplicată cu "
+                             f"{fraze_vazute[fraza]}")
+            else:
+                fraze_vazute[fraza] = p["id"]
+
+        for abatere in lint_post(p):
+            erori.append(f"{eticheta}: {abatere}")
+    return erori
 
 
 def titlu_grafic(post):
