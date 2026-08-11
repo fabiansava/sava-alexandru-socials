@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
-"""gen-publer.py — programează un lot de postări cu un singur import în Publer.
+"""gen_publer.py — programează un lot de postări cu un singur import în Publer.
 
-Portat din sistemul acidstudios.ro. Produce trei CSV-uri (Facebook, Instagram,
-LinkedIn) în formatul de import în masă al Publer, plus versiunile JPG
-optimizate ale graficii, găzduite pe site (Publer cere URL-uri publice —
-nu poate citi fișiere locale).
+Sistem social personal (Sava Alexandru): produce DOUĂ CSV-uri Publer —
+Instagram (auto-publish) și Facebook (cu Reminder Column, deci postare
+manuală asistată pe profil, nu auto-publish) — plus versiunile JPG
+optimizate ale graficii, găzduite pe GitHub Pages (Publer cere URL-uri
+publice — nu poate citi fișiere locale).
 
 Fluxul complet:
-    python tools/gen-social.py                       # 1. grafica
-    python tools/gen-publer.py --start 2026-08-12    # 2. JPG-uri + CSV-uri
-    git push          # 3. publică imaginile pe site (ATENȚIE: push = deploy)
-    # 4. în Publer: Bulk → importă fiecare CSV în contul potrivit
+    python tools/gen_social.py                       # 1. grafica
+    python tools/gen_publer.py --start 2026-08-12    # 2. JPG-uri + CSV-uri
+    git push          # 3. GitHub Pages publică imaginile (poate dura ~1 min)
+    # 4. în Publer: Bulk → publer-instagram.csv în contul IG,
+    #    publer-facebook.csv în profilul FB
+    python tools/mark_posted.py <id-uri>              # 5. după publicare
 
-`--start` poate fi orice zi; prima postare cade CHIAR pe ea, restul pe Lu/Mi/Vi.
+`--start` poate fi orice zi; prima postare cade CHIAR pe ea, restul pe
+cadența din brand.json (implicit Ma/Jo). `state/posted.json` (ledger)
+ține minte ce s-a emis deja, ca o rerulare să nu re-emită aceleași
+postări — `--force` suprascrie protecția asta când chiar vrei re-emitere.
 
 ATENȚIE la header-ele CSV (constanta HEADERS): sunt cele 12 coloane ale
 template-ului Publer, dar Publer și-a schimbat template-ul în timp. Dacă
@@ -90,7 +96,7 @@ def exporta_jpg(posts):
         for platform, fmt in PLATFORME.items():
             src = os.path.join(OUT_DIR, f"{p['id']}-{fmt}.png")
             if not os.path.exists(src):
-                print(f"  LIPSĂ {src} — rulează întâi tools/gen-social.py")
+                print(f"  LIPSĂ {src} — rulează întâi tools/gen_social.py")
                 continue
             dst = os.path.join(IMG_DIR, f"{p['id']}-{platform}.jpg")
             Image.open(src).convert("RGB").save(
