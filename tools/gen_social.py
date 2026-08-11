@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""gen-social.py — grafica postărilor din calendarul editorial social.
+"""gen_social.py — grafica postărilor personale S_A din calendarul editorial.
 
-Portat din sistemul acidstudios.ro și adaptat identității CivicPulse
-(brand-bible §4): light-first pe fundal bone, Space Mono pentru titluri,
-borduri dure fără rotunjiri, accentul verde al brandului. Semnătura vizuală:
-panourile stau pe o umbră offset solidă verde — motivul brutalist al site-ului.
+Portat din sistemul civicpulse.ro și adaptat identității personale: fundal
+aproape-negru cald (#0a0a0c), accent chihlimbar, Space Mono pentru titluri.
+Semnătura vizuală: wordmark-ul S_A, cu underscore-ul în chihlimbar.
 
-Citește postările din context/strategy/calendar-social.md prin parserul comun
+Citește postările din calendar/calendar-social.md prin parserul comun
 (social_calendar), care aplică și lint-ul de conformitate: o postare care
 promite ce nu există în produs sau numește partide reale NU se generează.
 
-    python tools/gen-social.py             # toate postările
-    python tools/gen-social.py --post 2    # doar postarea 2
-    python tools/gen-social.py --list      # ce ar genera, fără să scrie
+    python tools/gen_social.py             # toate postările
+    python tools/gen_social.py --post 2    # doar postarea 2
+    python tools/gen_social.py --list      # ce ar genera, fără să scrie
 
 Ieșire: out/social/  (ignorat de git — artefacte, se regenerează)
 """
