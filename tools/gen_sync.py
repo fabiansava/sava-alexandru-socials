@@ -39,7 +39,9 @@ def date_brand(posts, src_cfg):
 
 
 def sloturi_libere(azi, zile, ocupate):
-    """Datele Ma/Jo din fereastră care nu-s deja în calendarul personal."""
+    """Datele Ma/Jo din fereastră care nu-s în ocupate.
+    ocupate = set de date de exclus explicit (gol în raportul curent —
+    ocuparea reală trăiește în coada Publer)."""
     libere = []
     for i in range(zile):
         d = azi + dt.timedelta(days=i)
@@ -68,7 +70,7 @@ def raport(azi):
         linii.append("")
         posts = parse_brand(io.open(cale, encoding="utf-8").read())
         for p, data in date_brand(posts, src):
-            if data and not (azi <= data <= azi + dt.timedelta(FEREASTRA)):
+            if data and not (azi <= data < azi + dt.timedelta(FEREASTRA)):
                 continue
             cheie = f"{nume}:{p['id']}"
             ecou = (f"ecou: {ecouri[cheie]}" if cheie in ecouri
@@ -78,7 +80,9 @@ def raport(azi):
                          f"{p['title'][:60]} · {ecou}")
         linii.append("")
 
-    linii.append("## Sloturi personale libere (Ma/Jo)")
+    linii.append("## Sloturi personale Ma/Jo în fereastră")
+    linii.append("")
+    linii.append("(verifică suprapunerile în coada Publer înainte de programare)")
     linii.append("")
     for d in sloturi_libere(azi, FEREASTRA, set()):
         zile_ro = ["Luni", "Marți", "Miercuri", "Joi", "Vineri",
