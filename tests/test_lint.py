@@ -41,6 +41,16 @@ def test_propozitii_duplicate_intre_posturi():
     assert any("duplicat" in e for e in validate_social(posts))
 
 
+def test_propozitii_punctuatie_nu_intra_in_dedup():
+    """Regression: fragment lung în brut (>=25 caractere) dar scurt după
+    normalizare (\\W+ colapsat) nu trebuie să intre în setul de dedup —
+    pragul de 25 caractere se aplică formei normalizate, nu celei brute."""
+    fraza = "a" + "," * 24 + "z."
+    posts = [_post("w1p1", fb=fraza, ig="Primul câmp secundar, diferit de rest."),
+             _post("w1p2", fb=fraza, ig="Al doilea câmp secundar, diferit de rest.")]
+    assert validate_social(posts) == []
+
+
 def test_pilon_foto_cere_imagine():
     p = _post(pillar="Parfum", image=None)
     assert any("imagine" in e.lower() for e in validate_social([p]))

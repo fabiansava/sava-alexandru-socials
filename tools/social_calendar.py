@@ -168,8 +168,8 @@ def _propozitii(text):
     """Propozițiile normalizate (≥25 caractere) — baza dedup-ului."""
     fara_tag = HASHTAG_RE.sub("", text)
     brute = re.split(r"[.!?…]+", fara_tag)
-    return {re.sub(r"\W+", " ", p).strip().lower()
-            for p in brute if len(p.strip()) >= 25}
+    norme = (re.sub(r"\W+", " ", p).strip().lower() for p in brute)
+    return {n for n in norme if len(n) >= 25}
 
 
 def incarca_surse_ecou():
