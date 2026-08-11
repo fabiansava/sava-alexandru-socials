@@ -1,0 +1,31 @@
+{
+  "brand": "Sava Alexandru",
+  "wordmark": ["S", "_", "A"],
+  "handle": "@sava.alexandrul",
+  "alt_prefix": "Sava Alexandru — ",
+  "label": "calendar-personal",
+  "base_url": "https://PLACEHOLDER.github.io/sava-alexandru-socials/images/social",
+  "palette": {
+    "fundal": "#0a0a0c", "text": "#f5f5f0", "muted": "#8a8a85",
+    "accent": "#e8a13c", "accent_deep": "#b97a1e"
+  },
+  "fonts": { "sans": "Inter", "mono": "SpaceMono", "cache_dir": "~/.cache/sava-fonts" },
+  "formats": { "ig-portret": [1080, 1350], "patrat": [1080, 1080] },
+  "platforms": {
+    "instagram": { "format": "ig-portret", "reminder_value": "", "link_in_comment": false },
+    "facebook":  { "format": "patrat", "reminder_value": "Yes", "link_in_comment": true }
+  },
+  "cadence": { "time": "19:15", "weekdays": [1, 3] },
+  "pillars": {
+    "Ecou": "text", "Proiect": "shot", "Educativ": "text",
+    "Personal": "foto", "Parfum": "foto"
+  },
+  "pillars_need_image": ["Proiect", "Personal", "Parfum"],
+  "link_domains": ["acidstudios.ro", "civicpulseai.ro"],
+  "sync_sources": {
+    "acid":  { "calendar": "../acidstudios.ro/context/strategy/calendar-social.md",
+               "cadence": { "time": "18:30", "weekdays": [0, 2, 4] }, "start": null },
+    "civic": { "calendar": "../civicpulse.ro/context/strategy/calendar-social.md",
+               "cadence": { "time": "08:45", "weekdays": [0, 2, 4] }, "start": null }
+  }
+}
